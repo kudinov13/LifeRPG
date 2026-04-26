@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #0a0a0f 100%);
+  min-height: 100vh;
+  color: #e2e8f0;
+}
+
+.font-pixel {
+  font-family: 'Press Start 2P', cursive;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1a1a2e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #8b5cf6;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a78bfa;
+}
+
+/* Card styles */
+.card-rpg {
+  @apply bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-sm rounded-xl border border-purple-500/20 p-6;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.card-rpg:hover {
+  @apply border-purple-500/40;
+  box-shadow: 0 4px 30px rgba(139, 92, 246, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Button styles */
+.btn-rpg {
+  @apply px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-700 rounded-lg font-semibold transition-all duration-300;
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+}
+
+.btn-rpg:hover {
+  @apply from-purple-500 to-purple-600 transform -translate-y-0.5;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.6);
+}
+
+.btn-rpg:active {
+  @apply transform translate-y-0;
+}
+
+/* Input styles */
+.input-rpg {
+  @apply w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-lg focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all;
+}
+
+/* Progress bar */
+.progress-bar {
+  @apply h-3 bg-gray-700 rounded-full overflow-hidden;
+}
+
+.progress-fill {
+  @apply h-full rounded-full transition-all duration-500;
+  background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+}
+
+/* XP bar special */
+.xp-bar {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+}
+
+/* Stat colors */
+.stat-health { @apply text-red-400; }
+.stat-energy { @apply text-yellow-400; }
+.stat-focus { @apply text-blue-400; }
+.stat-discipline { @apply text-purple-400; }
+
+/* Achievement badge */
+.achievement {
+  @apply relative p-4 rounded-xl border-2 transition-all duration-300;
+}
+
+.achievement.locked {
+  @apply border-gray-600 bg-gray-800/50 opacity-50;
+}
+
+.achievement.unlocked {
+  @apply border-yellow-500 bg-gradient-to-br from-yellow-900/30 to-orange-900/30;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+}
+
+/* Level up animation */
+@keyframes levelUp {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.2); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.level-up {
+  animation: levelUp 0.5s ease-in-out;
+}
+
+/* Streak fire effect */
+.streak-fire {
+  text-shadow: 0 0 10px #f59e0b, 0 0 20px #f59e0b, 0 0 30px #ef4444;
+}
