@@ -7,7 +7,11 @@ import {
   PiggyBank,
   Trash2,
   Settings,
-  DollarSign
+  DollarSign,
+  ShoppingCart,
+  Check,
+  AlertCircle,
+  X
 } from 'lucide-react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis } from 'recharts'
 import useStore from '../store/useStore'
@@ -23,6 +27,12 @@ const EXPENSE_CATEGORIES = {
   clothing: { label: 'Одежда', icon: '👕', color: '#a855f7' },
 }
 
+const PRIORITY_OPTIONS = {
+  high: { label: 'Высокий', color: 'text-red-400', bg: 'bg-red-500/20', order: 1 },
+  medium: { label: 'Средний', color: 'text-yellow-400', bg: 'bg-yellow-500/20', order: 2 },
+  low: { label: 'Низкий', color: 'text-blue-400', bg: 'bg-blue-500/20', order: 3 },
+}
+
 function Finance() {
   const { 
     income, 
@@ -32,12 +42,20 @@ function Finance() {
     deleteExpense,
     budgetSettings,
     updateBudgetSettings,
-    checkAchievements
+    checkAchievements,
+    shoppingList = [],
+    availableMoney = 0,
+    setAvailableMoney,
+    addShoppingItem,
+    toggleShoppingItemPaid,
+    deleteShoppingItem,
   } = useStore()
 
   const [showExpenseForm, setShowExpenseForm] = useState(false)
   const [showIncomeForm, setShowIncomeForm] = useState(false)
   const [showBudgetSettings, setShowBudgetSettings] = useState(false)
+  const [showShoppingForm, setShowShoppingForm] = useState(false)
+  const [showMoneyForm, setShowMoneyForm] = useState(false)
   const [newExpense, setNewExpense] = useState({
     amount: '',
     category: 'food',
@@ -45,6 +63,33 @@ function Finance() {
   })
   const [newIncome, setNewIncome] = useState('')
   const [tempBudget, setTempBudget] = useState(budgetSettings)
+  const [newShoppingItem, setNewShoppingItem] = useState({
+    name: '',
+    amount: '',
+    priority: 'medium',
+    category: 'other',
+  })
+  const [tempMoney, setTempMoney] = useState('')
+
+  // Sort shopping list by priority and paid status
+  const sortedShoppingList = [...shoppingList].sort((a, b) => {
+    if (a.paid !== b.paid) return a.paid ? 1 : -1
+    return PRIORITY_OPTIONS[a.priority].order - PRIORITY_OPTIONS[b.priority].order
+  })
+  
+  // Calculate auto-distribution
+  const unpaidItems = sortedShoppingList.filter(i => !i.paid)
+  let remainingMoney = availableMoney
+  const distribution = unpaidItems.map(item => {
+    const canAfford = remainingMoney >= item.amount
+    const result = { ...item, canAfford, allocated: canAfford ? item.amount : 0 }
+    if (canAfford) remainingMoney -= item.amount
+    return result
+  })
+  
+  const totalNeeded = unpaidItems.reduce((sum, i) => sum + i.amount, 0)
+  const totalAffordable = distribution.filter(d => d.canAfford).reduce((s, d) => s + d.amount, 0)
+  const shortfall = Math.max(0, totalNeeded - availableMoney)
 
   // Calculations
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
@@ -366,6 +411,130 @@ function Finance() {
         </div>
       )}
 
+      {/* Shopping List & Auto-Distribution */}
+      <div className="card-rpg">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <ShoppingCart className="w-6 h-6 text-purple-400" />
+            Список покупок и счетов
+          </h2>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                setTempMoney(availableMoney.toString())
+                setShowMoneyForm(true)
+              }}
+              className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-2 text-sm"
+            >
+              <Wallet className="w-4 h-4" />
+              Указать деньги
+            </button>
+            <button
+              onClick={() => setShowShoppingForm(true)}
+              className="px-4 py-2 bg-purple-600 rounded-lg hover:bg-purple-500 transition-colors flex items-center gap-2 text-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Добавить
+            </button>
+          </div>
+        </div>
+
+        {/* Money Distribution Summary */}
+        <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
+            <div className="text-gray-400 text-xs mb-1">Доступно</div>
+            <div className="text-2xl font-bold text-blue-400">{availableMoney.toLocaleString()}₽</div>
+          </div>
+          <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
+            <div className="text-gray-400 text-xs mb-1">Нужно всего</div>
+            <div className="text-2xl font-bold text-purple-400">{totalNeeded.toLocaleString()}₽</div>
+          </div>
+          <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
+            <div className="text-gray-400 text-xs mb-1">Хватит на</div>
+            <div className="text-2xl font-bold text-green-400">{totalAffordable.toLocaleString()}₽</div>
+          </div>
+          <div className={`${shortfall > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-gray-700/30 border-gray-600/30'} border rounded-lg p-4`}>
+            <div className="text-gray-400 text-xs mb-1">Не хватает</div>
+            <div className={`text-2xl font-bold ${shortfall > 0 ? 'text-red-400' : 'text-gray-500'}`}>
+              {shortfall.toLocaleString()}₽
+            </div>
+          </div>
+        </div>
+
+        {/* Shopping List */}
+        {sortedShoppingList.length > 0 ? (
+          <div className="space-y-2">
+            {sortedShoppingList.map((item) => {
+              const dist = distribution.find(d => d.id === item.id)
+              const canAfford = item.paid || (dist?.canAfford ?? false)
+              const priority = PRIORITY_OPTIONS[item.priority]
+              const cat = EXPENSE_CATEGORIES[item.category]
+              
+              return (
+                <div 
+                  key={item.id}
+                  className={`flex items-center gap-3 p-3 rounded-lg transition-all ${
+                    item.paid 
+                      ? 'bg-gray-800/30 opacity-60' 
+                      : canAfford 
+                        ? 'bg-green-900/10 border border-green-500/20' 
+                        : 'bg-red-900/10 border border-red-500/20'
+                  }`}
+                >
+                  <button
+                    onClick={() => toggleShoppingItemPaid(item.id)}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                      item.paid 
+                        ? 'bg-green-600 text-white' 
+                        : 'bg-gray-700 text-gray-500 hover:bg-gray-600 hover:text-white'
+                    }`}
+                    title={item.paid ? 'Отменить оплату' : 'Отметить как оплачено'}
+                  >
+                    <Check className="w-5 h-5" />
+                  </button>
+                  
+                  <span className="text-2xl">{cat?.icon || '📦'}</span>
+                  
+                  <div className="flex-1">
+                    <div className={`font-medium ${item.paid ? 'line-through text-gray-500' : 'text-white'}`}>
+                      {item.name}
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className={`text-xs px-2 py-0.5 rounded ${priority.bg} ${priority.color}`}>
+                        {priority.label}
+                      </span>
+                      <span className="text-xs text-gray-500">{cat?.label}</span>
+                      {!item.paid && !canAfford && (
+                        <span className="text-xs text-red-400 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" />
+                          Не хватает {(item.amount - (availableMoney - totalAffordable)).toLocaleString()}₽
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className={`text-right ${item.paid ? 'text-gray-500' : canAfford ? 'text-green-400' : 'text-red-400'} font-bold`}>
+                    {item.amount.toLocaleString()}₽
+                  </div>
+                  
+                  <button
+                    onClick={() => deleteShoppingItem(item.id)}
+                    className="p-2 text-gray-500 hover:text-red-400 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-gray-500">
+            <ShoppingCart className="w-12 h-12 mx-auto mb-2 opacity-50" />
+            <p>Список пуст. Добавьте что нужно купить или оплатить!</p>
+          </div>
+        )}
+      </div>
+
       {/* Recent Expenses */}
       <div className="card-rpg">
         <h2 className="text-xl font-bold text-white mb-4">Последние расходы</h2>
@@ -559,6 +728,146 @@ function Finance() {
                   setTempBudget(budgetSettings)
                   setShowBudgetSettings(false)
                 }}
+                className="px-6 py-3 bg-gray-700 rounded-lg hover:bg-gray-600 transition-colors"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shopping Item Modal */}
+      {showShoppingForm && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="card-rpg w-full max-w-lg mx-4">
+            <h2 className="text-2xl font-bold text-white mb-6">Добавить покупку или счёт 🛒</h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-gray-400 text-sm mb-2">Что нужно купить/оплатить</label>
+                <input
+                  type="text"
+                  value={newShoppingItem.name}
+                  onChange={(e) => setNewShoppingItem({ ...newShoppingItem, name: e.target.value })}
+                  className="input-rpg"
+                  placeholder="Например: Молоко, Интернет, Подарок маме..."
+                  autoFocus
+                />
+              </div>
+              
+              <div>
+                <label className="block text-gray-400 text-sm mb-2">Сумма (₽)</label>
+                <input
+                  type="number"
+                  value={newShoppingItem.amount}
+                  onChange={(e) => setNewShoppingItem({ ...newShoppingItem, amount: e.target.value })}
+                  className="input-rpg"
+                  placeholder="0"
+                  min="0"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-gray-400 text-sm mb-2">Приоритет</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {Object.entries(PRIORITY_OPTIONS).map(([key, opt]) => (
+                    <button
+                      key={key}
+                      onClick={() => setNewShoppingItem({ ...newShoppingItem, priority: key })}
+                      className={`px-4 py-2 rounded-lg transition-all ${
+                        newShoppingItem.priority === key
+                          ? `${opt.bg} ${opt.color} ring-2 ring-current`
+                          : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-gray-400 text-sm mb-2">Категория</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {Object.entries(EXPENSE_CATEGORIES).map(([key, cat]) => (
+                    <button
+                      key={key}
+                      onClick={() => setNewShoppingItem({ ...newShoppingItem, category: key })}
+                      className={`p-2 rounded-lg flex flex-col items-center gap-1 transition-all ${
+                        newShoppingItem.category === key
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                      }`}
+                    >
+                      <span className="text-xl">{cat.icon}</span>
+                      <span className="text-xs">{cat.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-6">
+              <button 
+                onClick={() => {
+                  if (!newShoppingItem.name.trim() || !newShoppingItem.amount) return
+                  addShoppingItem({
+                    name: newShoppingItem.name,
+                    amount: parseFloat(newShoppingItem.amount),
+                    priority: newShoppingItem.priority,
+                    category: newShoppingItem.category,
+                  })
+                  setNewShoppingItem({ name: '', amount: '', priority: 'medium', category: 'other' })
+                  setShowShoppingForm(false)
+                }}
+                className="btn-rpg flex-1"
+              >
+                Добавить
+              </button>
+              <button 
+                onClick={() => {
+                  setNewShoppingItem({ name: '', amount: '', priority: 'medium', category: 'other' })
+                  setShowShoppingForm(false)
+                }}
+                className="px-6 py-3 bg-gray-700 rounded-lg hover:bg-gray-600 transition-colors"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Available Money Modal */}
+      {showMoneyForm && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="card-rpg w-full max-w-md mx-4">
+            <h2 className="text-2xl font-bold text-white mb-2">Доступные деньги 💰</h2>
+            <p className="text-gray-400 text-sm mb-6">Сколько денег у тебя сейчас доступно для трат?</p>
+            
+            <input
+              type="number"
+              value={tempMoney}
+              onChange={(e) => setTempMoney(e.target.value)}
+              className="input-rpg text-2xl text-center"
+              placeholder="0"
+              min="0"
+              autoFocus
+            />
+
+            <div className="flex gap-3 pt-6">
+              <button 
+                onClick={() => {
+                  setAvailableMoney(parseFloat(tempMoney) || 0)
+                  setShowMoneyForm(false)
+                }}
+                className="btn-rpg flex-1"
+              >
+                Сохранить
+              </button>
+              <button 
+                onClick={() => setShowMoneyForm(false)}
                 className="px-6 py-3 bg-gray-700 rounded-lg hover:bg-gray-600 transition-colors"
               >
                 Отмена

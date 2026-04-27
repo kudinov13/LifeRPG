@@ -345,12 +345,64 @@ const useStore = create(
       // Finances
       income: 0,
       expenses: [],
+      shoppingList: [], // {id, name, amount, priority, paid, category, createdAt}
+      availableMoney: 0, // Деньги доступные для распределения
       budgetSettings: {
         transport: 10,
         food: 30,
         entertainment: 15,
         savings: 25,
         other: 20,
+      },
+      
+      setAvailableMoney: (amount) => {
+        set({ availableMoney: amount })
+      },
+      
+      addShoppingItem: (item) => {
+        const newItem = {
+          id: Date.now(),
+          name: item.name,
+          amount: item.amount || 0,
+          priority: item.priority || 'medium', // high | medium | low
+          category: item.category || 'other',
+          paid: false,
+          createdAt: new Date().toISOString(),
+        }
+        set((state) => ({ shoppingList: [...state.shoppingList, newItem] }))
+      },
+      
+      updateShoppingItem: (itemId, updates) => {
+        set((state) => ({
+          shoppingList: state.shoppingList.map(i => 
+            i.id === itemId ? { ...i, ...updates } : i
+          )
+        }))
+      },
+      
+      toggleShoppingItemPaid: (itemId) => {
+        set((state) => {
+          const item = state.shoppingList.find(i => i.id === itemId)
+          if (!item) return state
+          
+          const newPaid = !item.paid
+          // Если помечаем как оплачено - списываем с доступных денег
+          // Если снимаем отметку - возвращаем деньги
+          const moneyDelta = newPaid ? -item.amount : item.amount
+          
+          return {
+            shoppingList: state.shoppingList.map(i => 
+              i.id === itemId ? { ...i, paid: newPaid, paidAt: newPaid ? new Date().toISOString() : null } : i
+            ),
+            availableMoney: Math.max(0, state.availableMoney + moneyDelta),
+          }
+        })
+      },
+      
+      deleteShoppingItem: (itemId) => {
+        set((state) => ({
+          shoppingList: state.shoppingList.filter(i => i.id !== itemId)
+        }))
       },
       
       setIncome: (amount) => {
